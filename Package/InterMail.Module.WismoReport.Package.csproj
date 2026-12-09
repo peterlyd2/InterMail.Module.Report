@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+	<TargetFramework>net10.0</TargetFramework>
+	<Version>1.0.2</Version>
+	<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
+	<DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
+	<AccelerateBuildsInVisualStudio>false</AccelerateBuildsInVisualStudio>
+	<IncludeBuildOutput>false</IncludeBuildOutput>
+	<ModulePackageName>InterMail.Module.WismoReport</ModulePackageName>
+	<OqtaneServer>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\oqtane.framework-10.3.0_hub\Oqtane.Server'))</OqtaneServer>
+	<PackageOutput>$(MSBuildProjectDirectory)\bin\$(Configuration)</PackageOutput>
+  </PropertyGroup>
+
+  <ItemGroup>
+	<ProjectReference Include="..\Client\InterMail.Module.WismoReport.Client.csproj" ReferenceOutputAssembly="false" />
+	<ProjectReference Include="..\Server\InterMail.Module.WismoReport.Server.csproj" ReferenceOutputAssembly="false" />
+	<ProjectReference Include="..\Shared\InterMail.Module.WismoReport.Shared.csproj" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
+  <Target Name="PackageAndDeploy" AfterTargets="Build" Condition="'$(DesignTimeBuild)' != 'true'">
+	<PropertyGroup>
+	  <OqtaneBin>$(OqtaneServer)\bin\$(Configuration)\$(TargetFramework)\</OqtaneBin>
+	  <ModuleContentFolder>$(OqtaneServer)\wwwroot\_content\$(ModulePackageName)</ModuleContentFolder>
+	  <ModuleFolder>$(OqtaneServer)\Modules\$(ModulePackageName)</ModuleFolder>
+	</PropertyGroup>
+	<Error Condition="!Exists('$(OqtaneServer)\Oqtane.Server.csproj')" Text="Oqtane hub server not found: $(OqtaneServer)" />
+	<MakeDir Directories="$(PackageOutput);$(OqtaneServer)\Packages;$(ModuleContentFolder);$(ModuleFolder)" />
+	<ItemGroup>
+	  <ModuleDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Client.Oqtane.dll;..\Client\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Client.Oqtane.pdb" />
+	  <ModuleDlls Include="..\Server\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Server.Oqtane.dll;..\Server\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Server.Oqtane.pdb" />
+	  <ModuleDlls Include="..\Shared\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Shared.Oqtane.dll;..\Shared\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Shared.Oqtane.pdb" />
+	  <ModuleDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\Syncfusion.*.dll" />
+	  <ModuleDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\InterMail.Module.LKD.Shared.Oqtane.dll" />
+	  <ModuleResourceDlls Include="..\Server\bin\$(Configuration)\$(TargetFramework)\**\$(ModulePackageName).*.resources.dll" />
+	  <ModuleAssets Include="..\Server\wwwroot\**\*" Exclude="..\Server\wwwroot\_content\**\*" />
+	</ItemGroup>
+	<Copy SourceFiles="@(ModuleDlls)" DestinationFolder="$(OqtaneBin)" SkipUnchangedFiles="true" />
+	<Copy SourceFiles="@(ModuleResourceDlls)" DestinationFiles="@(ModuleResourceDlls->'$(OqtaneBin)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+	<Copy SourceFiles="@(ModuleAssets)" DestinationFiles="@(ModuleAssets->'$(ModuleContentFolder)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+	<Copy SourceFiles="@(ModuleAssets)" DestinationFiles="@(ModuleAssets->'$(ModuleFolder)\wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+	<Exec WorkingDirectory="$(MSBuildProjectDirectory)" Command="&quot;$(OqtaneServer)\..\Oqtane.Package\nuget.exe&quot; pack &quot;InterMail.Module.Wismo.Report.nuspec&quot; -Properties &quot;targetframework=$(TargetFramework);projectname=$(ModulePackageName);configuration=$(Configuration);version=$(Version)&quot; -OutputDirectory &quot;$(PackageOutput)&quot; -NonInteractive" />
+	<Copy SourceFiles="$(PackageOutput)\$(ModulePackageName).$(Version).nupkg" DestinationFolder="$(OqtaneServer)\Packages" SkipUnchangedFiles="true" />
+	<Message Importance="high" Text="Module assemblies: $(OqtaneBin)" />
+	<Message Importance="high" Text="Module resources: $(ModuleContentFolder)" />
+	<Message Importance="high" Text="Module folder: $(ModuleFolder)" />
+	<Message Importance="high" Text="Package: $(OqtaneServer)\Packages\$(ModulePackageName).$(Version).nupkg" />
+	<Message Importance="high" Text="Destination folder: $(OqtaneServer)" />
+  </Target>
+
+</Project>
