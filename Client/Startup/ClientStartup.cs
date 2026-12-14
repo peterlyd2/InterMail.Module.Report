@@ -1,7 +1,7 @@
 using InterMail.Module.WismoReport.Shared.Models;
 using Microsoft.Extensions.DependencyInjection;
 using Oqtane.Services;
-using Syncfusion.Blazor;
+using Telerik.Blazor.Services;
 using System.Linq;
 
 namespace InterMail.Module.WismoReport.Startup
@@ -14,10 +14,7 @@ namespace InterMail.Module.WismoReport.Startup
             {
                 services.AddScoped<IWismoReportService, WismoReportService>();
             }
-            if (!services.Any(s => s.ServiceType.FullName?.Contains("SyncfusionBlazor") == true))
-            {
-                services.AddSyncfusionBlazor();
-            }
+            services.AddTelerikBlazor();
         }
     }
 }

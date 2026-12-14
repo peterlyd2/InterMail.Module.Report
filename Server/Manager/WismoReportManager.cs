@@ -59,6 +59,7 @@ namespace InterMail.Module.WismoReport.Manager
                     _WismoReportRepository.AddWismoReport(new Shared.Models.WismoReport
                     {
                         ModuleId = module.ModuleId,
+                        SourceEnvironment = report.SourceEnvironment,
                         Brand = report.Brand,
                         CampaignName = report.CampaignName,
                         ProductionDate = report.ProductionDate,

@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
-    <Version>1.0.2</Version>
+    <Version>1.0.3</Version>
     <Product>InterMail.Module.WismoReport</Product>
     <Authors>InterMail</Authors>
     <Company>InterMail</Company>
@@ -20,10 +20,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.14" />
-    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.14" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Localization" Version="10.0.14" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="11.0.0" />
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="11.0.0" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Localization" Version="11.0.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -32,24 +32,25 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\oqtane.framework-10.3.0_hub\Oqtane.Server\Oqtane.Server.csproj" />
-    <ProjectReference Include="..\..\oqtane.framework-10.3.0_hub\Oqtane.Shared\Oqtane.Shared.csproj" />
+    <ProjectReference Include="E:\Udvikling\oqtane.framework-11.0.0\Oqtane.Server\Oqtane.Server.csproj" />
+    <ProjectReference Include="E:\Udvikling\oqtane.framework-11.0.0\Oqtane.Shared\Oqtane.Shared.csproj" />
   </ItemGroup>
 
   <Target Name="DeployToOqtane" AfterTargets="Build">
     <PropertyGroup>
-      <OqtaneServer>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\oqtane.framework-10.3.0_hub\Oqtane.Server'))</OqtaneServer>
+      <OqtaneServer>E:\Udvikling\oqtane.framework-11.0.0\Oqtane.Server</OqtaneServer>
       <OqtaneBin>$(OqtaneServer)\bin\$(Configuration)\$(TargetFramework)\</OqtaneBin>
     </PropertyGroup>
     <Error Condition="!Exists('$(OqtaneServer)\Oqtane.Server.csproj')" Text="Oqtane hub server not found: $(OqtaneServer)" />
     <ItemGroup>
       <ModuleFiles Include="$(OutputPath)InterMail.Module.WismoReport.*.dll;$(OutputPath)InterMail.Module.WismoReport.*.pdb" />
-      <SyncfusionDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\Syncfusion.*.dll" />
-      <DependencyDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\InterMail.Module.LKD.Shared.Oqtane.dll" />
+      <TelerikDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\Telerik.*.dll" />
+      <TelerikAssets Include="$(NuGetPackageRoot)telerik.ui.for.blazor\16.1.0\staticwebassets\js\telerik-blazor.js;$(NuGetPackageRoot)telerik.ui.for.blazor\16.1.0\staticwebassets\css\kendo-theme-bootstrap\all.css" />
       <ModuleAssets Include="wwwroot\**\*" Exclude="wwwroot\_content\**\*" />
       <ModuleResources Include="$(OutputPath)**\InterMail.Module.WismoReport.*.resources.dll" />
     </ItemGroup>
-    <Copy SourceFiles="@(ModuleFiles);@(SyncfusionDlls);@(DependencyDlls)" DestinationFolder="$(OqtaneBin)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(ModuleFiles);@(TelerikDlls)" DestinationFolder="$(OqtaneBin)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="@(TelerikAssets)" DestinationFolder="$(OqtaneServer)\wwwroot\_content\InterMail.Module.WismoReport\telerik" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ModuleAssets)" DestinationFiles="@(ModuleAssets->'$(OqtaneServer)\wwwroot\_content\InterMail.Module.WismoReport\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
     <Copy SourceFiles="@(ModuleResources)" DestinationFiles="@(ModuleResources->'$(OqtaneBin)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
   </Target>

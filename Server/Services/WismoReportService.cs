@@ -2,6 +2,8 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
 using Oqtane.Enums;
 using Oqtane.Infrastructure;
 using Oqtane.Models;
@@ -20,6 +22,8 @@ namespace InterMail.Module.WismoReport.Services
         private readonly IHttpContextAccessor _accessor;
         private readonly Alias _alias;
         private readonly Oqtane.Repository.IModuleRepository _moduleRepository;
+        private readonly IConfiguration _configuration;
+        private readonly IWebHostEnvironment _environment;
 
         public ServerWismoReportService(
             IWismoReportRepository WismoReportRepository,
@@ -27,7 +31,9 @@ namespace InterMail.Module.WismoReport.Services
             ITenantManager tenantManager,
             ILogManager logger,
             IHttpContextAccessor accessor,
-            Oqtane.Repository.IModuleRepository moduleRepository)
+            Oqtane.Repository.IModuleRepository moduleRepository,
+            IConfiguration configuration,
+            IWebHostEnvironment environment)
         {
             _WismoReportRepository = WismoReportRepository;
             _userPermissions = userPermissions;
@@ -35,6 +41,8 @@ namespace InterMail.Module.WismoReport.Services
             _accessor = accessor;
             _alias = tenantManager.GetAlias();
             _moduleRepository = moduleRepository;
+            _configuration = configuration;
+            _environment = environment;
         }
 
         private bool CanView(int moduleId) =>
@@ -44,11 +52,12 @@ namespace InterMail.Module.WismoReport.Services
             _userPermissions.IsAuthorized(_accessor.HttpContext.User, _alias.SiteId, EntityNames.Module, moduleId, PermissionNames.Edit) ||
             _accessor.HttpContext.User.IsInRole(RoleNames.Admin);
 
-        public Task<List<Shared.Models.WismoReport>> GetWismoReportsAsync(int ModuleId)
+        public Task<List<Shared.Models.WismoReport>> GetWismoReportsAsync(int ModuleId, string sourceEnvironment)
         {
             if (CanView(ModuleId))
             {
-                return Task.FromResult(_WismoReportRepository.GetWismoReports(ModuleId).ToList());
+                var source = WismoReportSources.Resolve(sourceEnvironment, _environment, _configuration);
+                return Task.FromResult(_WismoReportRepository.GetWismoReports(ModuleId, source).ToList());
             }
             else
             {
@@ -57,11 +66,23 @@ namespace InterMail.Module.WismoReport.Services
             }
         }
 
-        public Task<List<Shared.Models.WismoReport>> GetWismoReportsByPeriodAsync(int ModuleId, string billingPeriod)
+        public Task<List<string>> GetSourceEnvironmentsAsync(int moduleId)
+        {
+            if (CanView(moduleId))
+            {
+                return Task.FromResult(WismoReportSources.GetAvailable(_configuration, _environment));
+            }
+
+            _logger.Log(LogLevel.Error, this, LogFunction.Security, "Unauthorized WismoReport sources Get Attempt {ModuleId}", moduleId);
+            throw new System.UnauthorizedAccessException("You do not have permission to view this report.");
+        }
+
+        public Task<List<Shared.Models.WismoReport>> GetWismoReportsByPeriodAsync(int ModuleId, string billingPeriod, string sourceEnvironment)
         {
             if (CanView(ModuleId))
             {
-                return Task.FromResult(_WismoReportRepository.GetWismoReportsByPeriod(ModuleId, billingPeriod).ToList());
+                var source = WismoReportSources.Resolve(sourceEnvironment, _environment, _configuration);
+                return Task.FromResult(_WismoReportRepository.GetWismoReportsByPeriod(ModuleId, billingPeriod, source).ToList());
             }
             else
             {
@@ -70,7 +91,7 @@ namespace InterMail.Module.WismoReport.Services
             }
         }
 
-        public Task<WismoReportGenerationResult> GenerateWismoReportsAsync(int moduleId, string billingPeriod)
+        public Task<WismoReportGenerationResult> GenerateWismoReportsAsync(int moduleId, string billingPeriod, string sourceEnvironment)
         {
             if (!CanView(moduleId) || !CanEdit(moduleId))
             {
@@ -78,12 +99,13 @@ namespace InterMail.Module.WismoReport.Services
                 throw new System.UnauthorizedAccessException("You do not have permission to generate this report.");
             }
 
+            var source = WismoReportSources.Resolve(sourceEnvironment, _environment, _configuration);
             var sourceModuleIds = _moduleRepository.GetModules(_alias.SiteId)
                 .Where(module => CanView(module.ModuleId)).Select(module => module.ModuleId).ToArray();
             List<Shared.Models.WismoReport> reports;
             try
             {
-                reports = _WismoReportRepository.GenerateWismoReports(moduleId, billingPeriod, sourceModuleIds);
+                reports = _WismoReportRepository.GenerateWismoReports(moduleId, billingPeriod, sourceModuleIds, source);
             }
             catch (IncompleteWismoReportDataException ex)
             {

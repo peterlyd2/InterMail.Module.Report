@@ -1,14 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-	<TargetFramework>net10.0</TargetFramework>
-	<Version>1.0.2</Version>
+	<TargetFramework>net11.0</TargetFramework>
+	<Version>1.0.3</Version>
 	<GeneratePackageOnBuild>false</GeneratePackageOnBuild>
 	<DisableFastUpToDateCheck>true</DisableFastUpToDateCheck>
 	<AccelerateBuildsInVisualStudio>false</AccelerateBuildsInVisualStudio>
 	<IncludeBuildOutput>false</IncludeBuildOutput>
 	<ModulePackageName>InterMail.Module.WismoReport</ModulePackageName>
-	<OqtaneServer>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\oqtane.framework-10.3.0_hub\Oqtane.Server'))</OqtaneServer>
+	<OqtaneServer>E:\Udvikling\oqtane.framework-11.0.0\Oqtane.Server</OqtaneServer>
 	<PackageOutput>$(MSBuildProjectDirectory)\bin\$(Configuration)</PackageOutput>
   </PropertyGroup>
 
@@ -30,11 +30,14 @@
 	  <ModuleDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Client.Oqtane.dll;..\Client\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Client.Oqtane.pdb" />
 	  <ModuleDlls Include="..\Server\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Server.Oqtane.dll;..\Server\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Server.Oqtane.pdb" />
 	  <ModuleDlls Include="..\Shared\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Shared.Oqtane.dll;..\Shared\bin\$(Configuration)\$(TargetFramework)\$(ModulePackageName).Shared.Oqtane.pdb" />
-	  <ModuleDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\Syncfusion.*.dll" />
-	  <ModuleDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\InterMail.Module.LKD.Shared.Oqtane.dll" />
+	  <ModuleDlls Include="..\Client\bin\$(Configuration)\$(TargetFramework)\Telerik.*.dll" />
+	  <TelerikAssets Include="$(NuGetPackageRoot)telerik.ui.for.blazor\16.1.0\staticwebassets\js\telerik-blazor.js;$(NuGetPackageRoot)telerik.ui.for.blazor\16.1.0\staticwebassets\css\kendo-theme-bootstrap\all.css" />
 	  <ModuleResourceDlls Include="..\Server\bin\$(Configuration)\$(TargetFramework)\**\$(ModulePackageName).*.resources.dll" />
 	  <ModuleAssets Include="..\Server\wwwroot\**\*" Exclude="..\Server\wwwroot\_content\**\*" />
 	</ItemGroup>
+	<Copy SourceFiles="@(TelerikAssets)" DestinationFolder="$(MSBuildProjectDirectory)\obj\telerik" SkipUnchangedFiles="true" />
+	<Copy SourceFiles="@(TelerikAssets)" DestinationFolder="$(ModuleContentFolder)\telerik" SkipUnchangedFiles="true" />
+	<Copy SourceFiles="@(TelerikAssets)" DestinationFolder="$(ModuleFolder)\wwwroot\telerik" SkipUnchangedFiles="true" />
 	<Copy SourceFiles="@(ModuleDlls)" DestinationFolder="$(OqtaneBin)" SkipUnchangedFiles="true" />
 	<Copy SourceFiles="@(ModuleResourceDlls)" DestinationFiles="@(ModuleResourceDlls->'$(OqtaneBin)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
 	<Copy SourceFiles="@(ModuleAssets)" DestinationFiles="@(ModuleAssets->'$(ModuleContentFolder)\%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />

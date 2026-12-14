@@ -31,15 +31,16 @@ namespace InterMail.Module.WismoReport.Controllers
         [Authorize(Policy = PolicyNames.ViewModule)]
         public async Task<IEnumerable<Shared.Models.WismoReport>> Get(
             string moduleid,
-            [FromQuery] string billingperiod = null)
+            [FromQuery] string billingperiod = null,
+            [FromQuery] string sourceEnvironment = null)
         {
             if (int.TryParse(moduleid, out int ModuleId) && IsAuthorizedEntityId(EntityNames.Module, ModuleId))
             {
                 if (!string.IsNullOrWhiteSpace(billingperiod))
                 {
-                    return await _WismoReportService.GetWismoReportsByPeriodAsync(ModuleId, billingperiod);
+                    return await _WismoReportService.GetWismoReportsByPeriodAsync(ModuleId, billingperiod, sourceEnvironment);
                 }
-                return await _WismoReportService.GetWismoReportsAsync(ModuleId);
+                return await _WismoReportService.GetWismoReportsAsync(ModuleId, sourceEnvironment);
             }
             else
             {
@@ -47,6 +48,19 @@ namespace InterMail.Module.WismoReport.Controllers
                 HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
                 return null;
             }
+        }
+
+        [HttpGet("sources")]
+        [Authorize(Policy = PolicyNames.ViewModule)]
+        public async Task<IEnumerable<string>> GetSources(string moduleid)
+        {
+            if (int.TryParse(moduleid, out int ModuleId) && IsAuthorizedEntityId(EntityNames.Module, ModuleId))
+            {
+                return await _WismoReportService.GetSourceEnvironmentsAsync(ModuleId);
+            }
+
+            HttpContext.Response.StatusCode = (int)HttpStatusCode.Forbidden;
+            return null;
         }
 
         // GET api/<controller>/5/1
@@ -88,7 +102,10 @@ namespace InterMail.Module.WismoReport.Controllers
 
         [HttpPost("generate/{moduleid}")]
         [Authorize(Policy = PolicyNames.EditModule)]
-        public async Task<ActionResult<WismoReportGenerationResult>> Generate(int moduleid, [FromBody] string billingPeriod)
+        public async Task<ActionResult<WismoReportGenerationResult>> Generate(
+            int moduleid,
+            [FromBody] string billingPeriod,
+            [FromQuery] string sourceEnvironment = null)
         {
             if (!ModelState.IsValid || !IsAuthorizedEntityId(EntityNames.Module, moduleid))
             {
@@ -98,7 +115,7 @@ namespace InterMail.Module.WismoReport.Controllers
 
             try
             {
-                return await _WismoReportService.GenerateWismoReportsAsync(moduleid, billingPeriod);
+                return await _WismoReportService.GenerateWismoReportsAsync(moduleid, billingPeriod, sourceEnvironment);
             }
             catch (System.ArgumentException ex)
             {

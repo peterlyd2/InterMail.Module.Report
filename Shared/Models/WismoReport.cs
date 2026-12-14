@@ -14,6 +14,8 @@ namespace InterMail.Module.WismoReport.Shared.Models
         [Column("WismoReportId")]
         public int id { get; set; }
         public int ModuleId { get; set; }
+        [MaxLength(20)]
+        public string SourceEnvironment { get; set; } = "Dev";
         public string Brand { get; set; }
         public string CampaignName { get; set; }
         public DateTime? ProductionDate { get; set; }

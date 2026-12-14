@@ -1,8 +1,12 @@
-using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.AspNetCore.Hosting;
+using Oqtane.Database.SqlServer;
+using Oqtane.Extensions;
 using Oqtane.Modules;
 
 namespace InterMail.Module.WismoReport.Repository
@@ -10,22 +14,30 @@ namespace InterMail.Module.WismoReport.Repository
     public interface IWismoReportRepository
     {
         IEnumerable<Shared.Models.WismoReport> GetWismoReports(int ModuleId);
-        IEnumerable<Shared.Models.WismoReport> GetWismoReportsByPeriod(int ModuleId, string billingPeriod);
+        IEnumerable<Shared.Models.WismoReport> GetWismoReports(int ModuleId, string sourceEnvironment);
+        IEnumerable<Shared.Models.WismoReport> GetWismoReportsByPeriod(int ModuleId, string billingPeriod, string sourceEnvironment);
         Shared.Models.WismoReport GetWismoReport(int WismoReportId);
         Shared.Models.WismoReport GetWismoReport(int WismoReportId, bool tracking);
         Shared.Models.WismoReport AddWismoReport(Shared.Models.WismoReport WismoReport, int ModuleId);
         Shared.Models.WismoReport UpdateWismoReport(Shared.Models.WismoReport WismoReport);
         void DeleteWismoReport(int WismoReportId);
-        List<Shared.Models.WismoReport> GenerateWismoReports(int moduleId, string billingPeriod, int[] sourceModuleIds);
+        List<Shared.Models.WismoReport> GenerateWismoReports(int moduleId, string billingPeriod, int[] sourceModuleIds, string sourceEnvironment);
     }
 
     public class WismoReportRepository : IWismoReportRepository, ITransientService
     {
         private readonly IDbContextFactory<WismoReportContext> _factory;
+        private readonly IConfiguration _configuration;
+        private readonly IWebHostEnvironment _environment;
 
-        public WismoReportRepository(IDbContextFactory<WismoReportContext> factory)
+        public WismoReportRepository(
+            IDbContextFactory<WismoReportContext> factory,
+            IConfiguration configuration,
+            IWebHostEnvironment environment)
         {
             _factory = factory;
+            _configuration = configuration;
+            _environment = environment;
         }
 
         public IEnumerable<Shared.Models.WismoReport> GetWismoReports(int ModuleId)
@@ -34,7 +46,18 @@ namespace InterMail.Module.WismoReport.Repository
             return db.WismoReport.Where(item => item.ModuleId == ModuleId).ToList();
         }
 
-        public IEnumerable<Shared.Models.WismoReport> GetWismoReportsByPeriod(int ModuleId, string billingPeriod)
+        public IEnumerable<Shared.Models.WismoReport> GetWismoReports(int ModuleId, string sourceEnvironment)
+        {
+            using var db = _factory.CreateDbContext();
+            var reports = db.WismoReport.Where(item => item.ModuleId == ModuleId);
+            if (WismoReportSources.IsDevelopment(_environment))
+            {
+                reports = reports.Where(item => item.SourceEnvironment == sourceEnvironment);
+            }
+            return reports.ToList();
+        }
+
+        public IEnumerable<Shared.Models.WismoReport> GetWismoReportsByPeriod(int ModuleId, string billingPeriod, string sourceEnvironment)
         {
             if (!DateTime.TryParseExact($"{billingPeriod}-01", "yyyy-MM-dd", CultureInfo.InvariantCulture,
                     DateTimeStyles.None, out var start))
@@ -44,13 +67,17 @@ namespace InterMail.Module.WismoReport.Repository
 
             var end = start.AddMonths(1);
             using var db = _factory.CreateDbContext();
-            return db.WismoReport
+            var reports = db.WismoReport
                 .Where(item => item.ModuleId == ModuleId && item.ProductionDate.HasValue &&
-                    item.ProductionDate.Value >= start && item.ProductionDate.Value < end)
-                .ToList();
+                    item.ProductionDate.Value >= start && item.ProductionDate.Value < end);
+            if (WismoReportSources.IsDevelopment(_environment))
+            {
+                reports = reports.Where(item => item.SourceEnvironment == sourceEnvironment);
+            }
+            return reports.ToList();
         }
 
-        public List<Shared.Models.WismoReport> GenerateWismoReports(int moduleId, string billingPeriod, int[] sourceModuleIds)
+        public List<Shared.Models.WismoReport> GenerateWismoReports(int moduleId, string billingPeriod, int[] sourceModuleIds, string sourceEnvironment)
         {
             if (!DateTime.TryParseExact($"{billingPeriod}-01", "yyyy-MM-dd", CultureInfo.InvariantCulture,
                     DateTimeStyles.None, out var start) || start.Year == 9999 && start.Month == 12)
@@ -61,17 +88,40 @@ namespace InterMail.Module.WismoReport.Repository
             var end = start.AddMonths(1);
             using var db = _factory.CreateDbContext();
             using var transaction = db.Database.BeginTransaction(System.Data.IsolationLevel.Serializable);
-            var existing = db.WismoReport.Where(report => report.ModuleId == moduleId &&
-                report.ProductionDate >= start && report.ProductionDate < end).ToList();
+            var existingQuery = db.WismoReport.Where(report => report.ModuleId == moduleId &&
+                report.ProductionDate >= start && report.ProductionDate < end);
+            if (WismoReportSources.IsDevelopment(_environment))
+            {
+                existingQuery = existingQuery.Where(report => report.SourceEnvironment == sourceEnvironment);
+            }
+            var existing = existingQuery.ToList();
             if (existing.Count > 0)
             {
                 transaction.Commit();
                 return existing;
             }
 
-            var jobs = db.Set<WismoReportSourceJob>().AsNoTracking()
-                .Where(job => sourceModuleIds.Contains(job.ModuleId) &&
-                    job.ProductionDate >= start && job.ProductionDate < end).ToList();
+            List<WismoReportSourceJob> jobs;
+            if (sourceEnvironment == WismoReportSources.Dev || !WismoReportSources.IsDevelopment(_environment))
+            {
+                jobs = db.Set<WismoReportSourceJob>().AsNoTracking()
+                    .Where(job => sourceModuleIds.Contains(job.ModuleId) &&
+                        job.ProductionDate >= start && job.ProductionDate < end).ToList();
+            }
+            else
+            {
+                var connectionStringKey = WismoReportSources.GetConnectionStringKey(sourceEnvironment);
+                var connectionString = _configuration.GetConnectionString(connectionStringKey);
+                if (string.IsNullOrWhiteSpace(connectionString))
+                {
+                    throw new InvalidOperationException($"The configured Wismo source '{sourceEnvironment}' is unavailable.");
+                }
+
+                var sourceDatabase = new SqlServerDatabase();
+                using var sourceDb = new WismoJobsSourceContext(connectionString, sourceDatabase);
+                jobs = sourceDb.Set<WismoReportSourceJob>().AsNoTracking()
+                    .Where(job => job.ProductionDate >= start && job.ProductionDate < end).ToList();
+            }
             if (jobs.Count == 0)
             {
                 transaction.Commit();
@@ -86,6 +136,7 @@ namespace InterMail.Module.WismoReport.Repository
                 .Select(group => new Shared.Models.WismoReport
                 {
                     ModuleId = moduleId,
+                    SourceEnvironment = sourceEnvironment,
                     Brand = group.Key.Brand,
                     CampaignName = group.Key.CampaignId,
                     ProductionDate = group.Min(job => job.ProductionDate),

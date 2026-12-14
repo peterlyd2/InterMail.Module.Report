@@ -9,9 +9,9 @@ namespace InterMail.Module.WismoReport
         {
             Name = "Wismo Report",
             Description = "Campaign production billing report – grouped by brand with configurable billing-period window",
-            Version = "1.0.2",
+            Version = "1.0.3",
             ServerManagerType = "InterMail.Module.WismoReport.Manager.WismoReportManager, InterMail.Module.WismoReport.Server.Oqtane",
-            ReleaseVersions = "1.0.0,1.0.1,1.0.2",
+            ReleaseVersions = "1.0.0,1.0.1,1.0.2,1.0.3",
             Dependencies = "InterMail.Module.WismoReport.Shared.Oqtane",
             PackageName = "InterMail.Module.WismoReport"
         };

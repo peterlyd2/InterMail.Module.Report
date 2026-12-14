@@ -12,14 +12,14 @@
         <license type="expression">MIT</license>
         <projectUrl>https://github.com/oqtane/oqtane.framework</projectUrl>
         <tags>oqtane module</tags>
-        <releaseNotes>1.0.2: Target Oqtane 10.3.0 hub, load Syncfusion assets via shared SyncfusionAssetLoader, and deploy module resources during packaging.</releaseNotes>
+        <releaseNotes>Target Oqtane 11.0.0 and .NET 11 and use Telerik for the report grid.</releaseNotes>
         <summary></summary>
         <dependencies>
-            <group targetFramework="net10.0" />
+            <group targetFramework="net11.0" />
         </dependencies>
         <packageTypes>
             <packageType name="Dependency" />
-            <packageType name="Oqtane.Framework" version="10.0.0" />
+            <packageType name="Oqtane.Framework" version="11.0.0" />
         </packageTypes>
     </metadata>
     <files>
@@ -29,9 +29,9 @@
         <file src="..\Server\bin\$configuration$\$targetframework$\$projectname$.Server.Oqtane.pdb" target="lib\$targetframework$" />
         <file src="..\Shared\bin\$configuration$\$targetframework$\$projectname$.Shared.Oqtane.dll" target="lib\$targetframework$" />
         <file src="..\Shared\bin\$configuration$\$targetframework$\$projectname$.Shared.Oqtane.pdb" target="lib\$targetframework$" />
-        <file src="..\Client\bin\$configuration$\$targetframework$\Syncfusion.*.dll" target="lib\$targetframework$" />
-        <file src="..\Client\bin\$configuration$\$targetframework$\InterMail.Module.LKD.Shared.Oqtane.dll" target="lib\$targetframework$" />
+        <file src="..\Client\bin\$configuration$\$targetframework$\Telerik.*.dll" target="lib\$targetframework$" />
         <file src="..\Server\bin\$configuration$\$targetframework$\**\$projectname$.*.resources.dll" target="lib\$targetframework$" />
+        <file src="obj\telerik\*" target="staticwebassets\telerik" />
         <file src="..\Server\wwwroot\**\*" exclude="..\Server\wwwroot\_content\**\*" target="staticwebassets" />
     </files>
 </package>

@@ -9,8 +9,8 @@
     <Project Path="Shared/InterMail.Module.WismoReport.Shared.csproj" />
   </Folder>
   <Configuration Solution="Debug|*" Project="*" />
-  <Project Path="../oqtane.framework-10.3.0_hub/Oqtane.Client/Oqtane.Client.csproj" />
-  <Project Path="../oqtane.framework-10.3.0_hub/Oqtane.Server/Oqtane.Server.csproj" />
-  <Project Path="../oqtane.framework-10.3.0_hub/Oqtane.Shared/Oqtane.Shared.csproj" />
+  <Project Path="E:/Udvikling/oqtane.framework-11.0.0/Oqtane.Client/Oqtane.Client.csproj" />
+  <Project Path="E:/Udvikling/oqtane.framework-11.0.0/Oqtane.Server/Oqtane.Server.csproj" />
+  <Project Path="E:/Udvikling/oqtane.framework-11.0.0/Oqtane.Shared/Oqtane.Shared.csproj" />
   <Project Path="Package/InterMail.Module.WismoReport.Package.csproj" />
 </Solution>

@@ -1,13 +1,8 @@
 @using InterMail.Module.WismoReport.Shared.Models
 @using InterMail.Module.WismoReport.Shared
-@using InterMail.Module.LKD.Services
-@using Syncfusion.Blazor
-@using Syncfusion.Blazor.Buttons
-@using Syncfusion.Blazor.Grids
-@using Syncfusion.Blazor.Data
-@using Syncfusion.Blazor.Calendars
-@using Syncfusion.Blazor.DropDowns
-@using Syncfusion.Blazor.Inputs
+@using Telerik.Blazor
+@using Telerik.Blazor.Components
+@using Telerik.DataSource
 
 @namespace InterMail.Module.WismoReport
 @inherits ModuleBase
@@ -33,6 +28,19 @@ else
                 </select>
             </label>
         </div>
+        @if (_sourceOptions.Count > 1)
+        {
+            <div>
+                <label style="font-weight:500; margin-right:6px;">Datakilde:
+                    <select class="form-select" style="display:inline-block; width:160px;" disabled="@_generating" @bind="_selectedSource" @bind:after="ChangeSourceAsync">
+                        @foreach (var source in _sourceOptions)
+                        {
+                            <option value="@source">@source</option>
+                        }
+                    </select>
+                </label>
+            </div>
+        }
         <div style="margin-left:auto; display:flex; gap:24px; font-size:0.95em;">
             <span><strong>Periodevindue:</strong> @_windowLabel</span>
             <span><strong>Antal jobs:</strong> @_totalJobs</span>
@@ -45,7 +53,7 @@ else
         <button type="button" class="btn btn-primary mb-3" disabled="@(_generating || _filteredReports.Count > 0)" @onclick="GenerateReportAsync">
             @(_generating ? "Genererer rapport..." : "Generér rapport")
         </button>
-        <p><small>Genereres fra tilgængelige Wismo-produktionsjobs: grupperet efter brand og kampagne-ID. Print er summen af modtagere. Eksisterende rapporter bevares.</small></p>
+        <p><small>Valgt datakilde: @_selectedSource. Rapporten genereres fra denne kildes Wismo-produktionsjobs og gemmes separat pr. kilde.</small></p>
     }
 
     @if (!string.IsNullOrEmpty(_generationMessage))
@@ -57,94 +65,71 @@ else
     {
         <p>Ingen kampagner fundet for den valgte periode.</p>
     }
-    else if (_syncfusionError != null)
+    else if (_telerikError != null)
     {
-        <div class="alert alert-danger">@_syncfusionError</div>
+        <div class="alert alert-danger">@_telerikError</div>
     }
-    else if (!_isSyncfusionReady)
+    else if (!_isTelerikReady)
     {
         <p><em>Loading...</em></p>
     }
     else
     {
-        <SfGrid @ref="Grid"
-                TValue="WismoReport"
-                DataSource="_filteredReports"
-                AllowPaging="true"
-                AllowFiltering="true"
-                AllowSorting="true"
-                AllowResizing="true"
-                AllowGrouping="true"
-                AutoFit="true"
-                Toolbar="@(new List<string>() { "Edit", "Update", "Cancel" })"
-                Height="480">
-            <GridEditSettings AllowEditing="true" Mode="EditMode.Normal" />
-            <GridFilterSettings Type="Syncfusion.Blazor.Grids.FilterType.Excel" />
-            <GridGroupSettings Columns="@(new string[] { "Brand" })" />
-            <GridPageSettings PageSize="15" />
-            <GridAggregates>
-                <GridAggregate>
-                    <GridAggregateColumns>
-                        <GridAggregateColumn Field="@nameof(WismoReport.JobCount)" Type="AggregateType.Sum">
-                            <GroupFooterTemplate>
-                                @{
-                                    var aggJobs = context as AggregateTemplateContext;
-                                    <span>Sum: @aggJobs.Sum</span>
+        <TelerikRootComponent>
+            <TelerikGrid TItem="WismoReport" Data="@_filteredReports" Pageable="true" PageSize="15"
+                         FilterMode="@GridFilterMode.FilterMenu" Sortable="true" Resizable="true" Groupable="true"
+                         Height="480px" EditMode="@GridEditMode.Inline" OnStateInit="InitializeGridState" OnUpdate="UpdateReportAsync">
+                <GridAggregates>
+                    <GridAggregate Field="@nameof(WismoReport.JobCount)" Aggregate="@GridAggregateType.Sum" />
+                    <GridAggregate Field="@nameof(WismoReport.PrintCount)" Aggregate="@GridAggregateType.Sum" />
+                </GridAggregates>
+                <GridColumns>
+                    <GridColumn Field="@nameof(WismoReport.id)" Visible="false" Editable="false" />
+                    <GridColumn Field="@nameof(WismoReport.Brand)" Title="Brand" Width="140px" FilterMenuType="@FilterMenuType.CheckBoxList" />
+                    <GridColumn Field="@nameof(WismoReport.CampaignName)" Title="Kampagne" Width="220px" FilterMenuType="@FilterMenuType.CheckBoxList" />
+                    <GridColumn Field="@nameof(WismoReport.ProductionDate)" Title="Produktionsdato" Width="170px" DisplayFormat="{0:dd-MM-yyyy HH:mm}" Editable="false" />
+                    <GridColumn Field="@nameof(WismoReport.BillingPeriod)" Title="Faktureringsperiode" Width="160px" Editable="false">
+                        <Template>
+                            @{
+                                var row = (WismoReport)context;
+                                var billingPeriod = row.ProductionDate is DateTime productionDate
+                                    ? BillingPeriodHelper.GetBillingPeriod(productionDate)
+                                    : row.BillingPeriod;
+                                <span>@BillingPeriodHelper.FormatPeriodLabel(billingPeriod)</span>
+                            }
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(WismoReport.JobCount)" Title="Jobs" Width="90px">
+                        <GroupFooterTemplate>Sum: @context.Sum</GroupFooterTemplate>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(WismoReport.PrintCount)" Title="Print" Width="90px">
+                        <GroupFooterTemplate>Sum: @context.Sum</GroupFooterTemplate>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(WismoReport.Status)" Title="Status" Width="120px">
+                        <Template>@GetStatusText(((WismoReport)context).Status)</Template>
+                        <EditorTemplate>
+                            @{ var row = (WismoReport)context; }
+                            <select class="form-select" aria-label="Status" @bind="row.Status">
+                                <option value="">Vælg status</option>
+                                @foreach (var option in _statusOptions)
+                                {
+                                    <option value="@option.Value">@option.Text</option>
                                 }
-                            </GroupFooterTemplate>
-                        </GridAggregateColumn>
-                        <GridAggregateColumn Field="@nameof(WismoReport.PrintCount)" Type="AggregateType.Sum">
-                            <GroupFooterTemplate>
-                                @{
-                                    var aggPrints = context as AggregateTemplateContext;
-                                    <span>Sum: @aggPrints.Sum</span>
-                                }
-                            </GroupFooterTemplate>
-                        </GridAggregateColumn>
-                    </GridAggregateColumns>
-                </GridAggregate>
-            </GridAggregates>
-            <GridColumns>
-                <GridColumn Field="id" HeaderText="ID" IsPrimaryKey="true" Visible="false" Width="0" />
-                <GridColumn Field="Brand" HeaderText="Brand" Width="140" />
-                <GridColumn Field="CampaignName" HeaderText="Kampagne" Width="220" />
-                <GridColumn Field="ProductionDate" HeaderText="Produktionsdato" Width="170"
-                            Format="dd-MM-yyyy HH:mm" Type="ColumnType.DateTime" AllowEditing="false" />
-                <GridColumn Field="BillingPeriod" HeaderText="Faktureringsperiode" Width="160" AllowEditing="false">
-                    <Template>
-                        @{
-                            var row = context as WismoReport;
-                            var billingPeriod = row?.ProductionDate is DateTime productionDate
-                                ? BillingPeriodHelper.GetBillingPeriod(productionDate)
-                                : row?.BillingPeriod;
-                            <span>@BillingPeriodHelper.FormatPeriodLabel(billingPeriod)</span>
-                        }
-                    </Template>
-                </GridColumn>
-                <GridColumn Field="JobCount" HeaderText="Jobs" Width="90" TextAlign="TextAlign.Right" />
-                <GridColumn Field="PrintCount" HeaderText="Print" Width="90" TextAlign="TextAlign.Right" />
-                <GridColumn Field="Status" HeaderText="Status" Width="120">
-                    <Template>
-                        @{
-                            var status = (context as WismoReport)?.Status;
-                            <span>@GetStatusText(status)</span>
-                        }
-                    </Template>
-                    <EditTemplate>
-                        @{
-                            var row = context as WismoReport;
-                        }
-                        <SfDropDownList TValue="int?" TItem="StatusOption"
-                                        DataSource="@_statusOptions"
-                                        @bind-Value="row.Status"
-                                        Placeholder="Vælg status">
-                            <DropDownListFieldSettings Value="@nameof(StatusOption.Value)" Text="@nameof(StatusOption.Text)" />
-                        </SfDropDownList>
-                    </EditTemplate>
-                </GridColumn>
-                <GridColumn Field="Description" HeaderText="Bemærkninger" Width="220" />
-            </GridColumns>
-        </SfGrid>
+                            </select>
+                        </EditorTemplate>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(WismoReport.Description)" Title="Bemærkninger" Width="220px" />
+                    @if (Oqtane.Security.UserSecurity.IsAuthorized(PageState.User, PermissionNames.Edit, ModuleState.PermissionList))
+                    {
+                        <GridCommandColumn Width="200px" Title="Handlinger">
+                            <GridCommandButton Command="Edit">Rediger</GridCommandButton>
+                            <GridCommandButton Command="Save" ShowInEdit="true">Gem</GridCommandButton>
+                            <GridCommandButton Command="Cancel" ShowInEdit="true">Annuller</GridCommandButton>
+                        </GridCommandColumn>
+                    }
+                </GridColumns>
+            </TelerikGrid>
+        </TelerikRootComponent>
     }
 }
 
@@ -152,15 +137,15 @@ else
 {
     #nullable enable
 
-    SfGrid<WismoReport>? Grid;
-
-    private bool _isSyncfusionReady;
-    private string? _syncfusionError;
+    private bool _isTelerikReady;
+    private string? _telerikError;
 
     private List<WismoReport> _reports = new();
     private List<WismoReport> _filteredReports = new();
 
     private string _selectedPeriod = string.Empty;
+    private string _selectedSource = "Dev";
+    private List<string> _sourceOptions = new();
     private string _windowLabel = string.Empty;
     private int _totalJobs;
     private int _totalPrints;
@@ -185,10 +170,9 @@ else
     {
         try
         {
-            Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(
-                "Ngo9BigBOggjGyl/VkR+XU9Ff1RDX3xKf0x/TGpQb19xflBPallYVBYiSV9jS3hTdEVgWXhfdndQTmdUV091WQ==");
-
-            _reports = await WismoReportService.GetWismoReportsAsync(ModuleState.ModuleId);
+            _sourceOptions = await WismoReportService.GetSourceEnvironmentsAsync(ModuleState.ModuleId);
+            _selectedSource = _sourceOptions.Contains("Dev", StringComparer.Ordinal) ? "Dev" : _sourceOptions.FirstOrDefault() ?? "Current";
+            _reports = await WismoReportService.GetWismoReportsAsync(ModuleState.ModuleId, _selectedSource);
 
             BuildPeriodOptions(DateTime.Today);
             ApplyPeriodFilter();
@@ -205,12 +189,58 @@ else
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender) return;
+        if (firstRender)
+        {
+            try
+            {
+                const string runtimeCheck = "typeof window.TelerikBlazor?.getLocationHost === 'function'";
+                if (!await JS.InvokeAsync<bool>("eval", runtimeCheck))
+                {
+                    var script = new[] { new { href = StaticAssetPath + "telerik/telerik-blazor.js", type = "", bundle = "", integrity = "", crossorigin = "", location = "body", dataAttributes = (object?)null } };
+                    await JS.InvokeVoidAsync("Oqtane.Interop.includeScripts", (object)script);
+                }
+                var cssUrl = System.Text.Json.JsonSerializer.Serialize(StaticAssetPath + "telerik/all.css");
+                if (!await JS.InvokeAsync<bool>("eval", runtimeCheck) ||
+                    !await JS.InvokeAsync<bool>("eval", $"fetch({cssUrl}, {{ method: 'HEAD' }}).then(r => r.ok && (r.headers.get('content-type') || '').toLowerCase().includes('text/css'))"))
+                {
+                    throw new InvalidOperationException("Telerik JavaScript eller stylesheet er ikke tilgængelig.");
+                }
+                _isTelerikReady = true;
+            }
+            catch (Exception ex)
+            {
+                _telerikError = $"Rapportens visning kunne ikke indlæses: {ex.Message}";
+                await logger.LogError(ex, "Error loading Telerik assets for WismoReport {ModuleId}: {Error}", ModuleState.ModuleId, ex.Message);
+            }
+            StateHasChanged();
+        }
+        await base.OnAfterRenderAsync(firstRender);
+    }
 
-        var result = await SyncfusionAssetLoader.EnsureReadyAsync(JS, Resources.Select(r => r.Url));
-        _isSyncfusionReady = result.IsReady;
-        _syncfusionError = result.IsReady ? null : result.ErrorMessage;
-        StateHasChanged();
+    private void InitializeGridState(GridStateEventArgs<WismoReport> args)
+    {
+        args.GridState.GroupDescriptors.Add(new GroupDescriptor { Member = nameof(WismoReport.Brand), MemberType = typeof(string) });
+    }
+
+    private async Task UpdateReportAsync(GridCommandEventArgs args)
+    {
+        var report = (WismoReport)args.Items.First();
+        try
+        {
+            var updated = await WismoReportService.UpdateWismoReportAsync(report);
+            if (updated == null)
+            {
+                throw new InvalidOperationException("Serveren returnerede ikke den opdaterede rapport.");
+            }
+            _reports = _reports.Select(item => item.id == updated.id ? updated : item).ToList();
+            ApplyPeriodFilter();
+        }
+        catch (Exception ex)
+        {
+            args.IsCancelled = true;
+            await logger.LogError(ex, "Error updating WismoReport {ReportId}: {Error}", report.id, ex.Message);
+            AddModuleMessage("Rapporten kunne ikke gemmes. Se serverloggen for flere oplysninger.", MessageType.Error);
+        }
     }
 
     private void BuildPeriodOptions(DateTime today)
@@ -240,7 +270,7 @@ else
         _generationMessage = string.Empty;
         try
         {
-            var result = await WismoReportService.GenerateWismoReportsAsync(ModuleState.ModuleId, _selectedPeriod);
+            var result = await WismoReportService.GenerateWismoReportsAsync(ModuleState.ModuleId, _selectedPeriod, _selectedSource);
             if (result == null)
             {
                 throw new InvalidOperationException("Rapporten blev ikke genereret. Kontrollér produktionsjobs og serverloggen.");
@@ -273,6 +303,12 @@ else
         {
             _generating = false;
         }
+    }
+
+    private async Task ChangeSourceAsync()
+    {
+        _reports = await WismoReportService.GetWismoReportsAsync(ModuleState.ModuleId, _selectedSource);
+        ApplyPeriodFilter();
     }
 
     private void ApplyPeriodFilter()
@@ -333,8 +369,8 @@ else
         new Resource
         {
             ResourceType = ResourceType.Stylesheet,
-            Url = SyncfusionAssetLoader.DefaultStylesheetUrl,
-            Level = ResourceLevel.Site,
+            Url = "_content/InterMail.Module.WismoReport/telerik/all.css",
+            Level = ResourceLevel.Module,
             Location = ResourceLocation.Head
         },
         new Resource
@@ -347,31 +383,7 @@ else
         new Resource
         {
             ResourceType = ResourceType.Script,
-            Url = SyncfusionAssetLoader.DefaultScriptUrls[0], // syncfusion-blazor
-            Level = ResourceLevel.Module,
-            Location = ResourceLocation.Body,
-            LoadBehavior = ResourceLoadBehavior.Once
-        },
-        new Resource
-        {
-            ResourceType = ResourceType.Script,
-            Url = SyncfusionAssetLoader.DefaultScriptUrls[1], // sf-grid
-            Level = ResourceLevel.Module,
-            Location = ResourceLocation.Body,
-            LoadBehavior = ResourceLoadBehavior.Once
-        },
-        new Resource
-        {
-            ResourceType = ResourceType.Script,
-            Url = SyncfusionAssetLoader.DefaultScriptUrls[2], // sf-pager
-            Level = ResourceLevel.Module,
-            Location = ResourceLocation.Body,
-            LoadBehavior = ResourceLoadBehavior.Once
-        },
-        new Resource
-        {
-            ResourceType = ResourceType.Script,
-            Url = "/_content/Syncfusion.Blazor/scripts/sf-dropdownlist.min.js",
+            Url = "_content/InterMail.Module.WismoReport/telerik/telerik-blazor.js",
             Level = ResourceLevel.Module,
             Location = ResourceLocation.Body,
             LoadBehavior = ResourceLoadBehavior.Once

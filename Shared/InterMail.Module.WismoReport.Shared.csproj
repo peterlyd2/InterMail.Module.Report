@@ -1,8 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <TargetFramework>net10.0</TargetFramework>
-    <Version>1.0.2</Version>
+    <TargetFramework>net11.0</TargetFramework>
+    <Version>1.0.3</Version>
     <Product>InterMail.Module.WismoReport</Product>
     <Authors>InterMail</Authors>
     <Company>InterMail</Company>
@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\oqtane.framework-10.3.0_hub\Oqtane.Shared\Oqtane.Shared.csproj" />
+    <ProjectReference Include="E:\Udvikling\oqtane.framework-11.0.0\Oqtane.Shared\Oqtane.Shared.csproj" />
   </ItemGroup>
 
 </Project>
